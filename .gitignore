@@ -1,0 +1,16 @@
+# PlatformIO
+firmware/.pio/
+firmware/.vscode/
+
+# Audio files (too large for git)
+audio/raw/
+audio/processed/*.mp3
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+*.swp
+*.swo
+.idea/
