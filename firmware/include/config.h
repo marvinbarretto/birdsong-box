@@ -1,39 +1,48 @@
+/**
+ * Birdsong Box - pin and setting definitions
+ *
+ * Board: Waveshare ESP32-S3-ePaper-1.54 V2.
+ * Pins checked against Waveshare's own demo (user_config.h, board_cfg.h in
+ * 08_Audio_Test) and the V2 schematic. Codec pins (I2S, I2C) live in the
+ * vendored driver's board table: lib/waveshare_codec/src/codec_board/board_cfg.h.
+ */
+
 #ifndef CONFIG_H
 #define CONFIG_H
 
 // ===========================================
-// Pin Definitions
+// POWER SWITCHES ON THE BOARD
 // ===========================================
 
-// DFPlayer Mini (Serial2)
-#define DFPLAYER_RX_PIN 16  // ESP32 TX2 -> DFPlayer RX (use 1K resistor)
-#define DFPLAYER_TX_PIN 17  // ESP32 RX2 <- DFPlayer TX
+// Battery latch. HIGH keeps the battery connected when running off the LiPo.
+// Drive it HIGH first thing, or the board switches itself off on battery.
+#define PIN_BATTERY_HOLD      17
 
-// PIR Motion Sensor
-#define PIR_PIN 33          // HC-SR501 OUT signal (also wake-up capable)
+// Audio power (ES8311 codec + NS4150B amp). Active LOW: LOW = on.
+#define PIN_AUDIO_POWER       42
 
-// Optional: Status LED (built-in on most ESP32 dev boards)
-#define LED_PIN 2
-
-// ===========================================
-// Audio Settings
-// ===========================================
-
-#define VOLUME 25           // 0-30, start conservative for small bathroom
-#define NUM_TRACKS 10       // Number of MP3 files on SD card (001.mp3 to 010.mp3)
+// E-paper power. Active LOW: LOW = on.
+#define PIN_EPAPER_POWER      6
 
 // ===========================================
-// Timing Settings
+// BUTTONS AND SENSING
 // ===========================================
 
-#define DEBOUNCE_MS 3000    // Ignore re-triggers for 3 seconds after motion
-#define PLAY_TIMEOUT_MS 300000  // Max play time before sleep (5 mins safety)
+#define PIN_BOOT_BUTTON       0   // also a deep-sleep wake source
+#define PIN_POWER_BUTTON      18
+#define PIN_BATTERY_ADC       4   // battery voltage through a divider
+
+// PIR motion sensor (AM312) OUT pin, wired to the 2x6 header.
+// Must be an RTC GPIO (0-21) to wake from deep sleep. Confirm on arrival.
+#define PIN_PIR               3
 
 // ===========================================
-// Power Settings
+// AUDIO
 // ===========================================
 
-#define SLEEP_AFTER_PLAY true   // Go to deep sleep after track finishes
-#define WAKE_PIN_MODE ESP_EXT0_WAKEUP_MODE  // ext0 = single GPIO wake
+#define AUDIO_VOLUME          70     // 0-100
+#define TEST_TONE_HZ          880    // A5, clearly audible on a small speaker
+#define TEST_TONE_MS          1500
+#define SAMPLE_RATE           16000  // matches Waveshare's demo
 
 #endif // CONFIG_H

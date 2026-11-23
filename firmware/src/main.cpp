@@ -1,156 +1,103 @@
 /**
- * Birdsong Box - Motion-activated audio player
+ * Birdsong Box - first sound test
  *
- * Hardware:
- * - ESP32 DevKit
- * - HC-SR501 PIR sensor
- * - DFPlayer Mini MP3 module
- * - 18650 battery + TP4056 charger
+ * Board: Waveshare ESP32-S3-ePaper-1.54 V2 (speaker, codec and amp built in).
  *
- * Behaviour:
- * 1. Sleep (ultra low power)
- * 2. PIR detects motion -> wake up
- * 3. Play random birdsong track
- * 4. Return to sleep
+ * What this does: powers the audio chips, starts the ES8311 codec with
+ * Waveshare's own driver, then plays a short beep every 3 seconds and prints
+ * the battery reading over USB serial.
+ *
+ * Pass: you hear a beep and see "beep" lines in the serial monitor.
+ * Next phase: play a real birdsong clip, then PIR wake, then deep sleep.
  */
 
 #include <Arduino.h>
+#include <math.h>
 #include "config.h"
 
-// ===========================================
-// PHASE 1: Blink Test
-// ===========================================
-// Start here to verify your ESP32 and toolchain work.
-// Once this works, move on to Phase 2.
-
-void setup() {
-    Serial.begin(115200);
-    delay(1000);
-
-    Serial.println();
-    Serial.println("=================================");
-    Serial.println("  Birdsong Box - Blink Test");
-    Serial.println("=================================");
-    Serial.println();
-
-    pinMode(LED_PIN, OUTPUT);
-
-    Serial.println("If you see the LED blinking, your setup works!");
-    Serial.println("Next step: Test the DFPlayer Mini");
+extern "C" {
+#include "codec_board.h"
+#include "codec_init.h"
+#include "esp_codec_dev.h"
 }
 
-void loop() {
-    digitalWrite(LED_PIN, HIGH);
-    Serial.println("LED ON");
-    delay(500);
+static esp_codec_dev_handle_t speaker = NULL;
 
-    digitalWrite(LED_PIN, LOW);
-    Serial.println("LED OFF");
-    delay(500);
-}
+// Stereo 16-bit samples for one chunk of tone
+static int16_t toneBuffer[256 * 2];
 
-// ===========================================
-// PHASE 2: DFPlayer Test (uncomment when ready)
-// ===========================================
-/*
-#include <DFRobotDFPlayerMini.h>
+static bool startAudio() {
+    pinMode(PIN_AUDIO_POWER, OUTPUT);
+    digitalWrite(PIN_AUDIO_POWER, LOW);  // active low: audio chips on
+    delay(50);                           // let the codec power up
 
-HardwareSerial dfSerial(2);  // Use UART2
-DFRobotDFPlayerMini dfPlayer;
-
-void setup() {
-    Serial.begin(115200);
-    dfSerial.begin(9600, SERIAL_8N1, DFPLAYER_TX_PIN, DFPLAYER_RX_PIN);
-
-    Serial.println("Initializing DFPlayer...");
-
-    if (!dfPlayer.begin(dfSerial)) {
-        Serial.println("DFPlayer init failed! Check wiring.");
-        while(true);
+    set_codec_board_type("S3_ePaper_1_54");  // pins come from board_cfg.h
+    codec_init_cfg_t cfg = {};
+    cfg.in_mode = CODEC_I2S_MODE_STD;
+    cfg.out_mode = CODEC_I2S_MODE_STD;
+    cfg.in_use_tdm = false;
+    cfg.reuse_dev = false;
+    if (init_codec(&cfg) != 0) {
+        Serial.println("Codec init failed");
+        return false;
     }
 
-    Serial.println("DFPlayer ready!");
-    dfPlayer.volume(VOLUME);
-    dfPlayer.play(1);  // Play 001.mp3
-    Serial.println("Playing track 1...");
-}
-
-void loop() {
-    // Nothing to do - just plays once
-    delay(1000);
-}
-*/
-
-// ===========================================
-// PHASE 3: Full Implementation (uncomment when ready)
-// ===========================================
-/*
-#include <DFRobotDFPlayerMini.h>
-
-HardwareSerial dfSerial(2);
-DFRobotDFPlayerMini dfPlayer;
-
-void goToSleep() {
-    Serial.println("Going to deep sleep...");
-    delay(100);
-
-    // Configure PIR pin as wake source
-    esp_sleep_enable_ext0_wakeup((gpio_num_t)PIR_PIN, HIGH);
-
-    esp_deep_sleep_start();
-}
-
-void setup() {
-    Serial.begin(115200);
-    delay(500);
-
-    Serial.println();
-    Serial.println("Birdsong Box woke up!");
-
-    // Check wake reason
-    esp_sleep_wakeup_cause_t wakeReason = esp_sleep_get_wakeup_cause();
-    if (wakeReason == ESP_SLEEP_WAKEUP_EXT0) {
-        Serial.println("Woken by PIR motion sensor");
-    } else {
-        Serial.println("First boot or reset");
+    speaker = get_playback_handle();
+    if (speaker == NULL) {
+        Serial.println("No playback handle");
+        return false;
     }
+    esp_codec_dev_set_out_vol(speaker, AUDIO_VOLUME);
 
-    // Initialize DFPlayer
-    dfSerial.begin(9600, SERIAL_8N1, DFPLAYER_TX_PIN, DFPLAYER_RX_PIN);
-    delay(500);
-
-    if (!dfPlayer.begin(dfSerial)) {
-        Serial.println("DFPlayer init failed!");
-        goToSleep();  // Sleep and try again on next motion
+    esp_codec_dev_sample_info_t format = {};
+    format.sample_rate = SAMPLE_RATE;
+    format.channel = 2;
+    format.bits_per_sample = 16;
+    if (esp_codec_dev_open(speaker, &format) != ESP_CODEC_DEV_OK) {
+        Serial.println("Could not open speaker");
+        return false;
     }
+    return true;
+}
 
-    dfPlayer.volume(VOLUME);
+static void playTone(int frequencyHz, int durationMs) {
+    const int frames = 256;
+    const int totalFrames = SAMPLE_RATE * durationMs / 1000;
+    const float step = 2.0f * PI * frequencyHz / SAMPLE_RATE;
+    float phase = 0;
 
-    // Pick random track
-    int track = random(1, NUM_TRACKS + 1);
-    Serial.printf("Playing track %d\n", track);
-    dfPlayer.play(track);
-
-    // Wait for track to finish (poll DFPlayer status)
-    delay(2000);  // Give it time to start
-
-    unsigned long startTime = millis();
-    while (dfPlayer.readState() != -1) {  // -1 = not playing
-        if (millis() - startTime > PLAY_TIMEOUT_MS) {
-            Serial.println("Play timeout, stopping");
-            dfPlayer.stop();
-            break;
+    for (int done = 0; done < totalFrames; done += frames) {
+        for (int i = 0; i < frames; i++) {
+            int16_t sample = (int16_t)(sinf(phase) * 12000);  // ~37% of full scale
+            toneBuffer[i * 2] = sample;      // left
+            toneBuffer[i * 2 + 1] = sample;  // right
+            phase += step;
+            if (phase > 2.0f * PI) phase -= 2.0f * PI;
         }
-        delay(500);
+        esp_codec_dev_write(speaker, toneBuffer, sizeof(toneBuffer));
     }
+}
 
-    Serial.println("Track finished");
-    delay(DEBOUNCE_MS);  // Wait before allowing re-trigger
+void setup() {
+    pinMode(PIN_BATTERY_HOLD, OUTPUT);
+    digitalWrite(PIN_BATTERY_HOLD, HIGH);  // stay on when running from the LiPo
 
-    goToSleep();
+    Serial.begin(115200);
+    delay(1500);  // give the USB serial time to connect
+    Serial.println();
+    Serial.println("Birdsong Box - first sound test");
+    Serial.printf("PSRAM: %u bytes\n", (unsigned)ESP.getPsramSize());
+
+    if (!startAudio()) {
+        Serial.println("Audio did not start. Check the speaker plug.");
+    }
 }
 
 void loop() {
-    // Never reached - we sleep after setup()
+    if (speaker != NULL) {
+        playTone(TEST_TONE_HZ, TEST_TONE_MS);
+    }
+    // Raw ADC reading in millivolts at the pin; the divider ratio is checked later
+    Serial.printf("beep - battery pin: %u mV\n", (unsigned)analogReadMilliVolts(PIN_BATTERY_ADC));
+    delay(3000);
 }
-*/

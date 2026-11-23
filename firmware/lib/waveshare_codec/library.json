@@ -1,0 +1,14 @@
+{
+  "name": "waveshare_codec",
+  "version": "0.1.0",
+  "description": "ES8311 codec driver for the Waveshare ESP32-S3-ePaper-1.54, vendored from waveshareteam/ESP32-S3-ePaper-1.54 02_Example/Arduino/08_Audio_Test/src (esp_codec_dev + codec_board). LCD and camera parts removed.",
+  "build": {
+    "flags": [
+      "-Isrc/codec_board",
+      "-Isrc/esp_codec_dev/include",
+      "-Isrc/esp_codec_dev/interface",
+      "-Isrc/esp_codec_dev/device/include",
+      "-Isrc/esp_codec_dev/device/priv_include"
+    ]
+  }
+}
