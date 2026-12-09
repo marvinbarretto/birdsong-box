@@ -4,12 +4,14 @@ A battery-powered, motion-activated birdsong player. Walk into the room, hear bi
 
 ## Hardware
 
-- ESP32 DevKit
-- HC-SR501 PIR motion sensor
-- DFPlayer Mini MP3 module
-- 3W 4Ω speaker
-- 18650 Li-ion battery
-- TP4056 USB charger module
+Chosen 22 Nov 2026, no soldering (full research: `docs/hardware-options.md`):
+
+- Waveshare ESP32-S3-ePaper-1.54 V2: ESP32-S3, 8MB flash, 8MB PSRAM, ES8311 codec, amp and speaker, 1.54" e-paper,
+  LiPo charger on board
+- AM312 PIR motion sensor on the header (GP2)
+- 2000mAh LiPo with a 1.25mm JST plug
+
+Why it exists and how we'd know it works: `docs/vision.md`. Owned by Jimbo (project `birdsong-box`).
 
 ## Quick Start
 
@@ -29,43 +31,29 @@ pio run --target upload      # Flash to ESP32
 pio device monitor           # View serial output
 ```
 
-### 3. Prepare Audio
+### 3. Audio
 
-1. Download bird songs from [xeno-canto.org](https://xeno-canto.org)
-2. Convert to MP3 (128kbps is fine)
-3. Rename as `001.mp3`, `002.mp3`, etc.
-4. Copy to SD card root directory
-5. Insert SD card into DFPlayer Mini
+Clips from [xeno-canto.org](https://xeno-canto.org) (UK garden birds, ideally the species from mum's Merlin app), stored
+in the board's 8MB flash (roughly 10 minutes of audio); the TF card slot is the fallback. Phase 2 sets the format.
 
 ## Development Phases
 
-- [x] Phase 1: Blink test
-- [ ] Phase 2: DFPlayer audio test
-- [ ] Phase 3: PIR motion detection
-- [ ] Phase 4: Deep sleep + wake
-- [ ] Phase 5: Battery power
-- [ ] Phase 6: Enclosure
+- [x] Phase 1: First sound from the built-in speaker (heard 9 Dec 2026)
+- [ ] Phase 2: Play a real birdsong clip from flash
+- [ ] Phase 3: PIR wake from deep sleep
+- [ ] Phase 4: Battery power and battery reading
+- [ ] Phase 5: OTA updates, then a nightly WiFi sync (battery report)
+- [ ] Phase 6: E-paper (bird name), enclosure
 
-## Wiring
+## Pins
 
-See [docs/wiring-diagram.md](docs/wiring-diagram.md) for full pinout.
-
-## Project Structure
-
-```
-birdsong-box/
-├── firmware/          # PlatformIO project
-│   ├── src/main.cpp   # Main code
-│   └── include/       # Config header
-├── enclosure/         # 3D print files
-├── audio/             # Bird song MP3s
-└── docs/              # Wiring, setup guides
-```
+`firmware/include/config.h`; the codec's I2S/I2C pins are in `firmware/lib/waveshare_codec/src/codec_board/board_cfg.h`.
+(`docs/wiring-diagram.md` describes the earlier DevKit + DFPlayer design.)
 
 ## Charging
 
-Plug any USB cable into the TP4056 module. Red LED = charging, Blue = full.
-Battery lasts ~1-2 weeks between charges depending on bathroom traffic.
+USB-C into the board, which charges the LiPo. The battery latch costs ~2.5mA in sleep, so expect to charge about every
+3 weeks.
 
 ## License
 
