@@ -33,7 +33,7 @@ Hardware (chosen 22 Nov 2026, no soldering):
 See `firmware/include/config.h`. Codec I2S/I2C pins: `firmware/lib/waveshare_codec/src/codec_board/board_cfg.h`.
 
 ## Development Phases
-1. First sound: beep from the built-in speaker (`firmware/src/main.cpp`, compiled, not yet run)
+1. First sound: beep from the built-in speaker (`firmware/src/main.cpp`): done, heard on the board 9 Dec
 2. Play a real birdsong clip from flash
 3. PIR wake from deep sleep
 4. Battery power + battery reading
