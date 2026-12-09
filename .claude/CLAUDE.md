@@ -1,7 +1,7 @@
 # Birdsong Box Project
 
 ## Context
-Battery-powered motion-activated birdsong player, a Christmas 2026 gift for mum's downstairs loo
+Battery-powered motion-activated birdsong player, a Christmas 2026 gift for mum's downstairs loo (Christmas is a soft target, not a hard deadline: Marvin, 9 Dec)
 (no socket, has WiFi). Target user: non-technical. Full hardware research and decisions:
 `docs/hardware-options.md`.
 
