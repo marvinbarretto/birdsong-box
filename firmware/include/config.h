@@ -33,8 +33,9 @@
 #define PIN_BATTERY_ADC       4   // battery voltage through a divider
 
 // PIR motion sensor (AM312) OUT pin, wired to the 2x6 header.
-// Must be an RTC GPIO (0-21) to wake from deep sleep. Confirm on arrival.
-#define PIN_PIR               3
+// Must be an RTC GPIO (0-21) to wake from deep sleep. The header offers GP1, GP2 and GP3 (back label, 9 Dec),
+// but GP3 also drives the on-board LED, so the PIR goes on GP2. Wire: PIR VCC -> 3V3, GND -> GND, OUT -> GP2.
+#define PIN_PIR               2
 
 // ===========================================
 // AUDIO
