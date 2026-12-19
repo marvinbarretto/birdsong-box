@@ -26,7 +26,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--port", help="default: the only /dev/cu.usbmodem*")
     ap.add_argument("--reset", action="store_true", help="restart the board first")
-    ap.add_argument("--seconds", type=float, default=45)
+    ap.add_argument("--seconds", type=float, default=90)
     ap.add_argument("--until", default="played: ", help="stop at a line starting with this; '' reads to the end")
     args = ap.parse_args()
     ports = [args.port] if args.port else glob.glob("/dev/cu.usbmodem*")

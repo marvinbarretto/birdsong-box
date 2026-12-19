@@ -41,7 +41,13 @@
 // AUDIO
 // ===========================================
 
-#define AUDIO_VOLUME          70     // 0-100
+#define AUDIO_VOLUME          100    // 0-100
 #define SAMPLE_RATE           24000  // audio/prepare_clips.py writes every clip at this rate
+
+// How a visit sounds: the bird's loop repeats until the time is up, then fades away
+#define SING_SECONDS          180
+#define FADE_IN_MS            500
+#define FADE_OUT_MS           4000
+#define SKIP_FADE_MS          300    // when BOOT is pressed for the next bird
 
 #endif // CONFIG_H

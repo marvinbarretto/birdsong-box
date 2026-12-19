@@ -8,12 +8,17 @@
 Recordings come from xeno-canto into audio/raw/ (kept, not in git). Clips go to firmware/data/, which
 `pio run -t uploadfs` puts on the board, with clips.txt listing them in order as `<file>|<species>`.
 
-Format: mono IMA ADPCM at 24 kHz. Ten 15-second clips are about 1.8 MB, where plain 16-bit WAV would be 7 MB and not
-fit the 4.9 MB kept for them. 24 kHz keeps song up to 12 kHz. MP3 would be smaller but needs a decoder library.
-Each clip is levelled to the same loudness and faded at both ends, so none clicks or jumps out.
+Each clip is a loop with no audible join, so a bird can sing for as long as someone is in the room. It runs from the
+row's start_s to near the end of the recording (end_s marks the best part, not the end of the loop). The join is put
+where the bird is quiet, and the sound after the loop's end is blended into its start.
+
+Format: mono IMA ADPCM at 24 kHz, 12 kB a second, where plain 16-bit WAV would be four times that and not fit the
+4.9 MB kept for clips. 24 kHz keeps song up to 12 kHz. MP3 would be smaller but needs a decoder library.
 """
 import argparse
+import array
 import csv
+import math
 import re
 import subprocess
 import sys
@@ -24,7 +29,10 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "audio" / "raw"
 OUT = ROOT / "firmware" / "data"
 RATE = 24000
-FADE_S = 0.5
+BLEND_S = 1.0        # how long the end of the loop overlaps its start
+SEARCH_S = 6.0       # how far from each end to look for a quiet moment to join at
+MAX_LOOP_S = 60.0
+BLOCK_SAMPLES = 2041  # one 1024-byte ADPCM block; a loop is whole blocks, or the encoder pads the end with silence
 
 
 def slug(species):
@@ -40,11 +48,39 @@ def fetch(xc_id, target):
     part.rename(target)
 
 
-def convert(source_args, seconds, target):
-    level = (f"highpass=f=150,loudnorm=I=-16:TP=-2,afade=t=in:d={FADE_S},"
-             f"afade=t=out:st={seconds - FADE_S}:d={FADE_S}")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *source_args, "-af", level, "-ac", "1", "-ar", str(RATE),
-                    "-map_metadata", "-1", "-c:a", "adpcm_ima_wav", str(target)], check=True)
+def make_loop(samples, rate=RATE):
+    """Cut a seamless loop: its last sample runs on into its first. Returns (loop, start, length) in samples."""
+    blend, hop = int(BLEND_S * rate), rate // 50
+    search = min(int(SEARCH_S * rate), len(samples) // 4)
+    energy = [0.0]  # running total, so the energy of any window is one subtraction
+    for at in range(0, len(samples) - hop + 1, hop):
+        energy.append(energy[-1] + sum(v * v for v in samples[at:at + hop]))
+
+    def loudness(at):
+        first = at // hop
+        last = min(first + blend // hop, len(energy) - 1)
+        return energy[last] - energy[first]
+
+    start = min(range(0, search, hop), key=loudness)
+    latest = min(len(samples) - blend, start + int(MAX_LOOP_S * rate))
+    end = min(range(max(latest - search, start + blend), latest + 1, hop), key=loudness)
+    length = (end - start) // BLOCK_SAMPLES * BLOCK_SAMPLES
+    loop = array.array("h", samples[start:start + length])
+    for i in range(min(blend, length)):
+        angle = (i / blend) * math.pi / 2  # equal power: no dip in the background sound half way through
+        mixed = samples[start + i] * math.sin(angle) + samples[start + length + i] * math.cos(angle)
+        loop[i] = max(-32768, min(32767, round(mixed)))
+    return loop, start, length
+
+
+def convert(source_args, target):
+    """Level the recording, cut the loop, write it. Returns the loop's length in seconds."""
+    pcm = subprocess.run(["ffmpeg", "-v", "error", *source_args, "-af", "highpass=f=150,loudnorm=I=-16:TP=-2",
+                          "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"], check=True, capture_output=True).stdout
+    loop, _, length = make_loop(array.array("h", pcm))
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "-",
+                    "-c:a", "adpcm_ima_wav", "-block_size", "1024", str(target)], check=True, input=loop.tobytes())
+    return length / RATE
 
 
 def main():
@@ -54,7 +90,7 @@ def main():
     args = ap.parse_args()
 
     if args.synthetic:
-        rows = [{"species": "Test Chirp", "xc_id": "", "start_s": "0", "end_s": "4"}]
+        rows = [{"species": "Test Chirp", "xc_id": "", "start_s": "0"}]
     else:
         with (ROOT / "audio" / "clips.csv").open() as f:
             rows = list(csv.DictReader(f))
@@ -66,17 +102,17 @@ def main():
 
     listing = []
     for n, row in enumerate(rows, 1):
-        seconds = float(row["end_s"]) - float(row["start_s"])
         target = OUT / f"{n:02d}-{slug(row['species'])}.wav"
         raw = RAW / f"XC{row['xc_id']}.wav"
         need = not args.synthetic and not raw.exists()
-        print(f"{target.name}  {seconds:g} s" + (f"  fetch XC{row['xc_id']}" if need else ""), flush=True)
+        note = f"fetch XC{row['xc_id']}" if need else ""
         if args.live:
             if need:
                 fetch(row["xc_id"], raw)
-            source = (["-f", "lavfi", "-i", f"aevalsrc=0.5*sin(2*PI*(3000*t+60*sin(2*PI*8*t))):d={seconds:g}:s=48000"]
-                      if args.synthetic else ["-ss", row["start_s"], "-t", f"{seconds:g}", "-i", str(raw)])
-            convert(source, seconds, target)
+            source = (["-f", "lavfi", "-i", f"aevalsrc=0.5*sin(2*PI*(3000*t+60*sin(2*PI*8*t))):d=12:s=48000"]
+                      if args.synthetic else ["-ss", row["start_s"], "-i", str(raw)])
+            note = f"{convert(source, target):.1f} s loop"
+        print(f"{target.name}  {note}", flush=True)
         listing.append(f"{target.name}|{row['species']}")
     if not args.live:
         print("dry run; --live to fetch and write")
