@@ -42,8 +42,6 @@
 // ===========================================
 
 #define AUDIO_VOLUME          70     // 0-100
-#define TEST_TONE_HZ          880    // A5, clearly audible on a small speaker
-#define TEST_TONE_MS          1500
-#define SAMPLE_RATE           16000  // matches Waveshare's demo
+#define SAMPLE_RATE           24000  // audio/prepare_clips.py writes every clip at this rate
 
 #endif // CONFIG_H
