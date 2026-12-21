@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Print what the board says over USB, without needing a terminal.
 
+    firmware/tools/read-serial.py --until sleep        # wave at the sensor, read one whole visit
     firmware/tools/read-serial.py --reset              # restart the board, read until it has played a clip
     firmware/tools/read-serial.py --seconds 30 --until ''   # just listen for 30 s
 
+The board's USB vanishes while it is in deep sleep, so this waits for it to come back.
 Exits 0 once a line starts with --until (default "played: "), 1 if none does in time.
 Uses the pyserial inside PlatformIO's own Python.
 """
@@ -29,23 +31,34 @@ def main():
     ap.add_argument("--seconds", type=float, default=90)
     ap.add_argument("--until", default="played: ", help="stop at a line starting with this; '' reads to the end")
     args = ap.parse_args()
-    ports = [args.port] if args.port else glob.glob("/dev/cu.usbmodem*")
-    if len(ports) != 1:
-        sys.exit(f"read-serial: expected one board, found {ports or 'none'}; pass --port")
+    end = time.monotonic() + args.seconds
 
-    board = serial.Serial(ports[0], 115200, timeout=0.5)
-    if args.reset:
+    def connect():
+        """Open the port, waiting for the board to wake if it is asleep. None if time runs out."""
+        while time.monotonic() < end:
+            ports = [args.port] if args.port else glob.glob("/dev/cu.usbmodem*")
+            if len(ports) > 1:
+                sys.exit(f"read-serial: expected one board, found {ports}; pass --port")
+            try:
+                if ports:
+                    return serial.Serial(ports[0], 115200, timeout=0.5)
+            except (serial.SerialException, OSError):
+                pass
+            time.sleep(0.05)
+        return None
+
+    board = connect()
+    if board and args.reset:
         board.dtr = False
         board.rts = True
         time.sleep(0.1)
         board.rts = False
-    end = time.monotonic() + args.seconds
-    while time.monotonic() < end:
+    while board and time.monotonic() < end:
         try:
             line = board.readline().decode(errors="replace").rstrip()
-        except serial.SerialException:  # the port drops for a moment while the board restarts
-            time.sleep(0.3)
-            board = serial.Serial(ports[0], 115200, timeout=0.5)
+        except (serial.SerialException, OSError):  # the port drops when the board restarts or sleeps
+            board.close()
+            board = connect()
             continue
         if line:
             print(line, flush=True)

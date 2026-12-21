@@ -44,8 +44,13 @@
 #define AUDIO_VOLUME          100    // 0-100
 #define SAMPLE_RATE           24000  // audio/prepare_clips.py writes every clip at this rate
 
-// How a visit sounds: the bird's loop repeats until the time is up, then fades away
-#define SING_SECONDS          180
+// How a visit sounds: one bird loops until nobody has moved for QUIET_SECONDS, then fades away
+#ifndef QUIET_SECONDS                // a test build can shorten it: PLATFORMIO_BUILD_FLAGS=-DQUIET_SECONDS=25
+#define QUIET_SECONDS         120
+#endif
+#define MAX_VISIT_SECONDS     900    // stop anyway after this, in case the sensor sticks on...
+#define REST_SECONDS          600    // ...and then ignore the sensor for this long
+#define POWER_UP_SECONDS      10     // awake after power-up: the sensor settles, and new firmware can be uploaded
 #define FADE_IN_MS            500
 #define FADE_OUT_MS           4000
 #define SKIP_FADE_MS          300    // when BOOT is pressed for the next bird

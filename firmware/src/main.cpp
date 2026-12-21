@@ -1,19 +1,22 @@
 /**
- * Birdsong Box - phase 2: play a real bird
+ * Birdsong Box - phase 3: walk in and a bird sings
  *
- * Board: Waveshare ESP32-S3-ePaper-1.54 V2 (speaker, codec and amp built in).
+ * Board: Waveshare ESP32-S3-ePaper-1.54 V2 (speaker, codec and amp built in), AM312 motion sensor on GP2.
  *
- * What this does: at power-up one bird sings for SING_SECONDS, its clip looping with no audible join, then fades away.
- * The next power-up plays the next bird. The BOOT button moves on to the next bird at any time.
+ * What this does: the board is in deep sleep until the sensor sees someone. Then one bird sings, its clip looping with
+ * no audible join, until nobody has moved for QUIET_SECONDS. It fades away and the board sleeps again.
+ * The next visit gets the next bird. The BOOT button moves on to the next bird while one is singing.
  * Clips live in flash (LittleFS), listed in order in /clips.txt; audio/prepare_clips.py makes them.
  *
- * Pass: you hear a bird, and serial prints "played: <species>" once a clip has gone all the way round.
- * Next phase: the motion sensor wakes the board instead of the power-up.
+ * Every wake runs setup() from the top: deep sleep keeps nothing but the pins held below and what is in flash.
+ * Serial prints "wake: pir", "playing: <species>", "played: <species>" once per bird, then "sleep".
  */
 
 #include <Arduino.h>
 #include <LittleFS.h>
 #include <Preferences.h>
+#include <driver/rtc_io.h>
+#include <esp_sleep.h>
 #include <vector>
 #include "adpcm.h"
 #include "config.h"
@@ -31,6 +34,7 @@ struct Clip {
 
 static esp_codec_dev_handle_t speaker = NULL;
 static std::vector<Clip> clips;
+static const char *wakeReason = "power";
 
 static bool startAudio() {
     pinMode(PIN_AUDIO_POWER, OUTPUT);
@@ -100,20 +104,26 @@ static uint32_t openWav(File &wav, uint16_t &blockBytes) {
 
 static uint32_t framesIn(uint32_t ms) { return (uint64_t)SAMPLE_RATE * ms / 1000; }
 
-/**
- * Loop one clip until SING_SECONDS are up or BOOT is pressed, fading in and out.
- * Returns true if BOOT ended it, so the caller can move on to the next bird.
- */
-static bool sing(const Clip &clip) {
+/** Say why we woke, once the USB serial has reconnected (it drops in deep sleep, and the bird doesn't wait for it). */
+static void announceWake() {
+    static bool announced = false;
+    if (announced || millis() < 2000) return;
+    announced = true;
+    Serial.printf("wake: %s\n", wakeReason);
+}
+
+enum SongEnd { WENT_QUIET, SKIPPED, TOO_LONG };
+
+/** Loop one clip until the room goes quiet, BOOT is pressed or MAX_VISIT_SECONDS are up, fading in and out. */
+static SongEnd sing(const Clip &clip) {
     File wav = LittleFS.open(clip.file);
     uint16_t blockBytes = 0;
     const uint32_t clipBytes = wav ? openWav(wav, blockBytes) : 0;
     if (clipBytes == 0) {
         Serial.printf("cannot play %s\n", clip.file.c_str());
-        return false;
+        return WENT_QUIET;
     }
     const uint32_t clipStart = wav.position();
-    Serial.printf("playing: %s\n", clip.species.c_str());
 
     std::vector<uint8_t> block(blockBytes);
     std::vector<int16_t> mono(adpcmSamplesInBlock(blockBytes));
@@ -121,15 +131,25 @@ static bool sing(const Clip &clip) {
 
     const uint32_t fadeIn = framesIn(FADE_IN_MS);
     uint32_t fadeOut = framesIn(FADE_OUT_MS);
-    uint32_t end = SING_SECONDS * SAMPLE_RATE;  // in frames, like `frame`
-    uint32_t frame = 0, left = clipBytes, rounds = 0, roundStartedAt = millis();
-    bool skipped = false;
+    uint32_t end = UINT32_MAX;  // in frames, like `frame`; set once we know the song is ending
+    uint32_t frame = 0, lastMotion = 0, left = clipBytes, rounds = 0, roundStartedAt = millis();
+    SongEnd why = WENT_QUIET;
+    bool named = false;
 
     while (frame < end) {
-        if (!skipped && digitalRead(PIN_BOOT_BUTTON) == LOW) {
-            skipped = true;
+        announceWake();
+        if (!named && millis() >= 2000) {
+            named = true;
+            Serial.printf("playing: %s\n", clip.species.c_str());
+        }
+        if (digitalRead(PIN_PIR) == HIGH) lastMotion = frame;
+        if (why != SKIPPED && digitalRead(PIN_BOOT_BUTTON) == LOW) {
+            why = SKIPPED;
             fadeOut = framesIn(SKIP_FADE_MS);
             end = min(end, frame + fadeOut);
+        } else if (end == UINT32_MAX) {
+            if (frame >= framesIn(MAX_VISIT_SECONDS * 1000)) why = TOO_LONG;
+            if (why == TOO_LONG || frame - lastMotion >= framesIn(QUIET_SECONDS * 1000)) end = frame + fadeOut;
         }
         const size_t got = wav.read(block.data(), min<uint32_t>(left, blockBytes));
         if (got == 0) break;
@@ -157,8 +177,9 @@ static bool sing(const Clip &clip) {
     // Push the end of the sound out of the audio buffer with a little silence
     std::fill(stereo.begin(), stereo.end(), 0);
     for (int i = 0; i < 4; i++) esp_codec_dev_write(speaker, stereo.data(), stereo.size() * sizeof(int16_t));
-    Serial.println(skipped ? "skipped" : "finished");
-    return skipped;
+    if (rounds == 0) Serial.printf("played: %s (not all the way round)\n", clip.species.c_str());
+    Serial.println(why == SKIPPED ? "skipped" : why == TOO_LONG ? "stopped: too long" : "quiet");
+    return why;
 }
 
 /** The next bird in the list. Its place is kept in flash, so it survives the power going off. */
@@ -172,32 +193,62 @@ static const Clip &nextClip() {
 }
 
 /** One visit: a bird sings, and BOOT moves on to the next one. */
-static void visit() {
-    if (speaker == NULL || clips.empty()) return;
-    while (sing(nextClip())) {
+static SongEnd visit() {
+    if (speaker == NULL || clips.empty()) return WENT_QUIET;
+    SongEnd why;
+    while ((why = sing(nextClip())) == SKIPPED) {
         while (digitalRead(PIN_BOOT_BUTTON) == LOW) delay(20);  // one press, one bird
     }
+    return why;
+}
+
+/** Everything off until the sensor sees someone. Never returns: the next wake starts again at setup(). */
+static void sleepUntilMotion(bool restFirst) {
+    if (speaker != NULL) esp_codec_dev_close(speaker);
+    digitalWrite(PIN_AUDIO_POWER, HIGH);  // off; a pull-up on the board keeps it off in deep sleep
+
+    if (restFirst) {
+        esp_sleep_enable_timer_wakeup(REST_SECONDS * 1000000ULL);
+    } else {
+        rtc_gpio_pullup_dis((gpio_num_t)PIN_PIR);
+        rtc_gpio_pulldown_en((gpio_num_t)PIN_PIR);  // a loose wire reads as "nobody there"
+        esp_sleep_enable_ext0_wakeup((gpio_num_t)PIN_PIR, HIGH);
+    }
+    rtc_gpio_hold_en((gpio_num_t)PIN_BATTERY_HOLD);  // keep the battery connected while asleep
+
+    Serial.println(restFirst ? "sleep (resting)" : "sleep");
+    Serial.flush();
+    delay(100);  // let the last line out over USB
+    esp_deep_sleep_start();
 }
 
 void setup() {
     pinMode(PIN_BATTERY_HOLD, OUTPUT);
     digitalWrite(PIN_BATTERY_HOLD, HIGH);  // stay on when running from the LiPo
+    rtc_gpio_hold_dis((gpio_num_t)PIN_BATTERY_HOLD);
+    pinMode(PIN_AUDIO_POWER, OUTPUT);
+    digitalWrite(PIN_AUDIO_POWER, HIGH);  // off until a bird sings
     pinMode(PIN_BOOT_BUTTON, INPUT_PULLUP);
+    rtc_gpio_deinit((gpio_num_t)PIN_PIR);  // deep sleep hands the pin to the RTC; take it back
+    pinMode(PIN_PIR, INPUT_PULLDOWN);
 
     Serial.begin(115200);
-    delay(1500);  // give the USB serial time to connect
-    Serial.println();
-    Serial.println("Birdsong Box");
+    Serial.setTxTimeoutMs(0);  // never hold up the sound waiting for a computer to listen
 
+    const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+    if (cause == ESP_SLEEP_WAKEUP_TIMER) sleepUntilMotion(false);  // the rest is over
+    if (cause != ESP_SLEEP_WAKEUP_EXT0) {
+        delay(2000);  // give the USB serial time to connect
+        announceWake();
+        delay(POWER_UP_SECONDS * 1000 - 2000);
+        sleepUntilMotion(false);
+    }
+
+    wakeReason = "pir";
     if (!LittleFS.begin()) Serial.println("No clips on the board: run pio run -t uploadfs");
     loadClipList();
-    Serial.printf("%u clips\n", (unsigned)clips.size());
-
     if (!startAudio()) Serial.println("Audio did not start. Check the speaker plug.");
-    visit();
+    sleepUntilMotion(visit() == TOO_LONG);
 }
 
-void loop() {
-    if (digitalRead(PIN_BOOT_BUTTON) == LOW) visit();
-    delay(20);
-}
+void loop() {}  // never reached
