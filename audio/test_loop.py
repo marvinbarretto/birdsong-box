@@ -3,7 +3,7 @@ import array
 import math
 import unittest
 
-from prepare_clips import BLOCK_SAMPLES, RATE, make_loop
+from prepare_clips import BLOCK_SAMPLES, MAX_GAP_S, RATE, keeps_song, make_loop, shorten_gaps
 
 
 def phrases(seconds):
@@ -32,6 +32,17 @@ class Loop(unittest.TestCase):
     def test_the_join_is_in_a_quiet_gap(self):
         joined = [*self.loop[-RATE // 10:], *self.loop[:RATE]]
         self.assertLess(max(map(abs, joined)), 1000)
+
+    def test_a_loop_with_the_song_in_it_is_kept(self):
+        self.assertTrue(keeps_song(self.loop, self.source))
+
+    def test_a_loop_of_only_the_gap_between_songs_is_refused(self):
+        self.assertFalse(keeps_song(self.source[RATE:3 * RATE], self.source))
+
+    def test_a_long_silence_is_cut_to_the_limit_and_short_ones_are_left(self):
+        song, hush = self.source[:RATE], self.source[RATE:3 * RATE]
+        self.assertEqual(len(shorten_gaps(song + hush * 6 + song)), (2 + MAX_GAP_S) * RATE)
+        self.assertEqual(shorten_gaps(self.source), self.source)
 
 
 if __name__ == "__main__":
