@@ -36,7 +36,7 @@ See `firmware/include/config.h`. Codec I2S/I2C pins: `firmware/lib/waveshare_cod
 1. First sound: beep from the built-in speaker (`firmware/src/main.cpp`): done, heard on the board 9 Dec
 2. Play a real birdsong clip from flash: done, heard on the board 19 Dec. Ten birds, each a seamless loop made by
    `audio/prepare_clips.py`, at full volume
-3. PIR wake from deep sleep
+3. PIR wake from deep sleep: done, seen on the board 21 Dec. One bird per visit, until 30 s after the last movement
 4. Battery power + battery reading
 5. OTA updates, then nightly WiFi sync (battery report)
 6. E-paper (bird name), enclosure

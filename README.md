@@ -34,13 +34,14 @@ pio device monitor           # View serial output
 ### 3. Audio
 
 Clips from [xeno-canto.org](https://xeno-canto.org) (UK garden birds, ideally the species from mum's Merlin app), stored
-in the board's 8MB flash (roughly 10 minutes of audio); the TF card slot is the fallback. Phase 2 sets the format.
+in the board's 8MB flash (roughly 10 minutes of audio); the TF card slot is the fallback. `audio/prepare_clips.py`
+makes them from `audio/clips.csv`; `pio run -t uploadfs` puts them on the board.
 
 ## Development Phases
 
 - [x] Phase 1: First sound from the built-in speaker (heard 9 Dec 2026)
-- [ ] Phase 2: Play a real birdsong clip from flash
-- [ ] Phase 3: PIR wake from deep sleep
+- [x] Phase 2: Play a real birdsong clip from flash (heard 19 Dec 2026)
+- [x] Phase 3: PIR wake from deep sleep (21 Dec 2026)
 - [ ] Phase 4: Battery power and battery reading
 - [ ] Phase 5: OTA updates, then a nightly WiFi sync (battery report)
 - [ ] Phase 6: E-paper (bird name), enclosure
@@ -48,7 +49,7 @@ in the board's 8MB flash (roughly 10 minutes of audio); the TF card slot is the 
 ## Pins
 
 `firmware/include/config.h`; the codec's I2S/I2C pins are in `firmware/lib/waveshare_codec/src/codec_board/board_cfg.h`.
-(`docs/wiring-diagram.md` describes the earlier DevKit + DFPlayer design.)
+The sensor's three wires and the battery socket: `docs/wiring-diagram.md`.
 
 ## Charging
 

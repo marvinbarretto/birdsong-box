@@ -1,96 +1,29 @@
-# Wiring Diagram
+# Wiring
 
-## Overview
+Wired and working on 21 Dec 2026. No soldering: three jumper wires, metal pin into the box, socket end on the sensor.
 
-```
-┌─────────────────┐      ┌─────────────────┐
-│   ESP32 DevKit  │      │  DFPlayer Mini  │
-│                 │      │                 │
-│  GPIO16 (TX2) ──┼──────┼─► RX            │
-│  GPIO17 (RX2) ◄─┼──────┼── TX            │
-│           3.3V ─┼──────┼─► VCC           │
-│            GND ─┼──────┼─► GND           │
-│                 │      │                 │
-│                 │      │  SPK_1 ─────────┼──► Speaker +
-│                 │      │  SPK_2 ─────────┼──► Speaker -
-└────────┬────────┘      └─────────────────┘
-         │
-         │ GPIO33
-         │
-┌────────▼────────┐
-│   HC-SR501 PIR  │
-│                 │
-│  OUT ───────────┼──► GPIO33
-│  VCC ───────────┼──► 5V (from TP4056 OUT+)
-│  GND ───────────┼──► GND
-└─────────────────┘
-```
+Hold the open box from the back with the speaker at the top. The 2x6 header is then on the right, in the same order as
+the label on the back cover:
 
-## Power Circuit
+| Row from the bottom | Left | Right |
+|---|---|---|
+| 6 | RXD | TXD |
+| 5 | SDA | GP20 |
+| 4 | SCL | GP19 |
+| 3 | **GND** (green wire) | GP3 (also the green LED) |
+| 2 | **3V3** (red wire) | **GP2** (blue wire) |
+| 1 | VSYS (not 3.3 V: keep the sensor off it) | GP1 |
 
-```
-┌─────────────────┐      ┌─────────────────┐      ┌─────────────────┐
-│  USB Cable      │      │  TP4056 Module  │      │  18650 Battery  │
-│                 │      │                 │      │    Holder       │
-│  USB ───────────┼─────►│ USB IN          │      │                 │
-│                 │      │                 │      │                 │
-│                 │      │  B+ ────────────┼──────┼─► + (red)       │
-│                 │      │  B- ────────────┼──────┼─► - (black)     │
-│                 │      │                 │      │                 │
-│                 │      │  OUT+ ──────────┼──┬───┼─► Switch ──► ESP32 VIN
-│                 │      │  OUT- ──────────┼──┼───┼─► ESP32 GND
-└─────────────────┘      └─────────────────┘  │   └─────────────────┘
-                                              │
-                                              └──► PIR VCC
-```
+The AM312 sensor, held dome up, legs down, small parts facing you: **GND, OUT, VIN** from left to right. Green goes to
+GND, blue to OUT, red to VIN.
 
-## Pin Reference
+## Battery socket
 
-| ESP32 Pin | Connected To | Notes |
-|-----------|--------------|-------|
-| GPIO16 | DFPlayer RX | Add 1K resistor in series (recommended) |
-| GPIO17 | DFPlayer TX | Direct connection |
-| GPIO33 | PIR OUT | Interrupt-capable for wake |
-| 3.3V | DFPlayer VCC | Power for MP3 module |
-| VIN | TP4056 OUT+ | Via power switch |
-| GND | Common ground | All components share ground |
+The empty cream socket below the header. From Waveshare's board photo: **+ is the lower pin, nearest the screw**, - is
+the upper pin, nearest the header. The speaker plug above has the same order (black above red). Not yet checked against
+the LiPo's plug, so no battery goes in until it is.
 
-## DFPlayer Mini Pinout
+## In the outer case
 
-```
-        ┌─────────────┐
-    VCC │ 1        16 │ BUSY
-     RX │ 2        15 │ USB-
-     TX │ 3        14 │ USB+
-  DAC_R │ 4        13 │ ADKEY2
-  DAC_L │ 5        12 │ ADKEY1
-  SPK_1 │ 6        11 │ IO2
-    GND │ 7        10 │ GND
-  SPK_2 │ 8         9 │ IO1
-        └─────────────┘
-```
-
-## HC-SR501 PIR Pinout
-
-```
-        ┌─────────────────┐
-        │  ◯  Fresnel    │
-        │     Lens       │
-        ├─────────────────┤
-        │ [POT] [POT]    │  ← Sensitivity & Time adjust
-        │                │
-        │  VCC OUT GND   │  ← 3 pins
-        └──┬───┬───┬─────┘
-           │   │   │
-          5V  Sig GND
-```
-
-## Notes
-
-1. **1K Resistor on DFPlayer RX**: The ESP32 outputs 3.3V logic, DFPlayer expects 3.3V but some clones are sensitive. A 1K resistor protects both.
-
-2. **PIR Power**: The HC-SR501 needs 5V-20V. Use the TP4056 OUT+ (battery voltage, ~3.7-4.2V) or VIN. It will work at 3.3V but may be less sensitive.
-
-3. **Common Ground**: All GND connections must be tied together.
-
-4. **Power Switch**: Place in series with OUT+ from TP4056 to ESP32 VIN. This cuts all power when off.
+The wires leave through the slot in the back cover. The sensor must see the room, and the 2000mAh LiPo probably won't
+fit in the white box.
