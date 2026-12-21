@@ -45,8 +45,8 @@
 #define SAMPLE_RATE           24000  // audio/prepare_clips.py writes every clip at this rate
 
 // How a visit sounds: one bird loops until nobody has moved for QUIET_SECONDS, then fades away
-#ifndef QUIET_SECONDS                // a test build can shorten it: PLATFORMIO_BUILD_FLAGS=-DQUIET_SECONDS=25
-#define QUIET_SECONDS         120
+#ifndef QUIET_SECONDS                // a test build can shorten it: PLATFORMIO_BUILD_FLAGS=-DQUIET_SECONDS=10
+#define QUIET_SECONDS         30     // 2 minutes would mostly sing to an empty room, at the cost of the battery
 #endif
 #define MAX_VISIT_SECONDS     900    // stop anyway after this, in case the sensor sticks on...
 #define REST_SECONDS          600    // ...and then ignore the sensor for this long
