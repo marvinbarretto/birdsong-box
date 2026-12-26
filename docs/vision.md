@@ -36,12 +36,12 @@ A proposal cites claim IDs. Citing nothing is a rejection.
 
 - **[VAL-1]**<a name="val-1"></a> Walk in, hear a bird, with nobody touching the box. — evidence: README · conf: high
 - **[VAL-2]**<a name="val-2"></a> A gift from Marvin: it has to work on the day it is given, and keep working
-  without him visiting. — evidence: Christmas 2026 gift; soft target (Marvin, 9 Dec) · conf: high
+  without him visiting. — evidence: a gift, needed in January 2027 (Marvin, 21 Dec) · conf: high
 
 ## Constraints
 
 - **[CON-1]**<a name="con-1"></a> Battery only: the room has no socket. Deep sleep is the default state, and the
-  battery latch costs ~2.5mA, so about 3-weekly charging. — evidence: `.claude/CLAUDE.md` · conf: high
+  battery latch costs ~2.5mA, so about 3 weeks a charge, an untested estimate. — evidence: `.claude/CLAUDE.md` · conf: high
 - **[CON-2]**<a name="con-2"></a> No soldering: Marvin has no iron or multimeter, and the hardware was chosen on
   22 Nov so none is needed. — evidence: `docs/hardware-options.md` · conf: high
 
@@ -51,6 +51,7 @@ A proposal cites claim IDs. Citing nothing is a rejection.
 
 ## How we'd know it works
 
-- It is in mum's loo by 25 Dec 2026 (a soft target, not a hard deadline).
-- One charge lasts about 3 weeks.
+- It is in mum's loo in January 2027 (day not set yet).
+- It lasts at least a week on one charge.
+- It sings when someone moves, and stops when nobody does.
 - She charges it over USB-C without help.

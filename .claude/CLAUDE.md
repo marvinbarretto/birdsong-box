@@ -1,7 +1,7 @@
 # Birdsong Box Project
 
 ## Context
-Battery-powered motion-activated birdsong player, a Christmas 2026 gift for mum's downstairs loo (Christmas is a soft target, not a hard deadline: Marvin, 9 Dec)
+Battery-powered motion-activated birdsong player, a gift for mum's downstairs loo, needed in January 2027, day not set yet
 (no socket, has WiFi). Target user: non-technical. Full hardware research and decisions:
 `docs/hardware-options.md`.
 
@@ -24,7 +24,8 @@ Hardware (chosen 22 Nov 2026, no soldering):
 ## Hardware Constraints
 - Battery powered - prioritise deep sleep.
 - GPIO17 HIGH holds the battery latch; set it first, and hold it through deep sleep
-  (`rtc_gpio_hold_en`). The latch costs ~2.5mA in sleep, so ~3-weekly charging.
+  (`rtc_gpio_hold_en`). The latch costs ~2.5mA in sleep, so about 3 weeks a charge (an untested
+  estimate; the least it must last is a week).
 - GPIO42 LOW powers the audio chips; GPIO6 LOW powers the e-paper (both active low).
 - PIR must be on an RTC GPIO (0-21) to wake from deep sleep.
 - WiFi only for a short nightly sync with a hard timeout; ignore PIR wakes around it.

@@ -3,7 +3,7 @@
 ## Chosen: the connected box (22 Nov 2026, advisor-reviewed)
 
 Battery powered (no socket in the loo), syncs over WiFi once a night, audio stored on the
-board's own flash, no SD card. Christmas gift; a few days late is acceptable.
+board's own flash, no SD card. A gift, needed in January 2027.
 
 ### No-solder alternative (Marvin has no soldering iron, 22 Nov)
 
@@ -41,7 +41,7 @@ What fails:
   (BAT_Control) drives 8050 NPN T2 through R64 (1kΩ). Waveshare's own deep-sleep code calls
   `rtc_gpio_hold_en(vbat_power_pin)` to keep GPIO17 high. The base current is
   (3.3 − 0.65)/1k ≈ 2.5mA, about 60mAh a day before any playback.
-- **Battery life.** About 3 weeks on 2000mAh, around a week on the small bundled battery. The
+- **Battery life.** An untested estimate: about 3 weeks on 2000mAh, around a week on the small bundled battery. The
   bundled battery's capacity isn't published anywhere.
 
 Other findings:
@@ -58,7 +58,7 @@ charging overnight every so often is OK. That brings the Waveshare back on its o
 socket, accepting the ~2.5mA floor:
 
 - **Battery life:** about 100mAh a day (60 floor + ~35 playback, estimate), so about 3 weeks on
-  2000mAh.
+  2000mAh. Untested; the least it must last is a week.
 - **Charging:** the ETA6098 charge current is set by ISET R35 = 820k, which is 0.2A. A full
   charge of 2000mAh takes about 10–12h, i.e. overnight from any USB-C phone charger.
 - **The SD card's idle draw is small next to the 2.5mA floor,** so use a card for the library.

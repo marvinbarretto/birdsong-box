@@ -53,8 +53,8 @@ The sensor's three wires and the battery socket: `docs/wiring-diagram.md`.
 
 ## Charging
 
-USB-C into the board, which charges the LiPo. The battery latch costs ~2.5mA in sleep, so expect to charge about every
-3 weeks.
+USB-C into the board, which charges the LiPo. The battery latch costs ~2.5mA in sleep, so a charge is estimated at about
+3 weeks. That is untested; the least it must last is a week.
 
 ## License
 
